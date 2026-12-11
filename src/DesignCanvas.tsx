@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react"
 
-export default function DesignCanvas() {
+export default function DesignCanvas({ shown = true }: { shown?: boolean }) {
   const svgRef = useRef<SVGSVGElement>(null)
 
   useEffect(() => {
@@ -63,7 +63,7 @@ export default function DesignCanvas() {
   const bg = "#f5f5f5"
 
   return (
-    <div style={{ position: "fixed", inset: 0, pointerEvents: "none", zIndex: 1 }}>
+    <div style={{ position: "fixed", inset: 0, pointerEvents: "none", zIndex: 1, opacity: shown ? 1 : 0, transition: shown ? "opacity 0.8s ease 0.4s" : "opacity 0.3s ease" }}>
       <div style={{ position: "fixed", top: 0, left: 0, right: 0, height: RS, background: bg, borderBottom: border, zIndex: 2 }} />
       <div style={{ position: "fixed", top: 0, left: 0, width: RS, bottom: 0, background: bg, borderRight: border, zIndex: 2 }} />
       <svg ref={svgRef} style={{ position: "fixed", top: 0, left: 0, width: "100vw", height: "100vh", zIndex: 3, pointerEvents: "none" }} />

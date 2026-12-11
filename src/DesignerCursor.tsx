@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react"
 
-export default function DesignerCursor({ modalOpen = false }: { modalOpen?: boolean }) {
+// plain: just the crosshair (no selection boxes or X/Y numbers), used on the opening screen
+export default function DesignerCursor({ modalOpen = false, plain = false }: { modalOpen?: boolean, plain?: boolean }) {
   const [pos, setPos] = useState({ x: 0, y: 0 })
   const [visible, setVisible] = useState(false)
   const [box, setBox] = useState<{ top: number; left: number; width: number; height: number; label: string } | null>(null)
@@ -53,7 +54,7 @@ export default function DesignerCursor({ modalOpen = false }: { modalOpen?: bool
       <style>{`* { cursor: ${modalOpen ? 'auto' : 'none'} !important; }`}</style>
       {visible && !modalOpen && (
         <div style={{ position: "fixed", inset: 0, pointerEvents: "none", zIndex: 99999 }}>
-          {box && (
+          {box && !plain && (
             <div style={{ position: 'fixed', top: box.top, left: box.left, width: box.width, height: box.height, border: `1px dashed ${C}`, boxSizing: 'border-box', pointerEvents: 'none' }}>
               {[{ top: -3, left: -3 }, { top: -3, right: -3 }, { bottom: -3, left: -3 }, { bottom: -3, right: -3 }].map((s, i) => (
                 <div key={i} style={{ position: 'absolute', width: 5, height: 5, border: `1.5px solid ${C}`, background: '#f5f5f5', boxSizing: 'border-box', ...s as any }} />
@@ -69,7 +70,7 @@ export default function DesignerCursor({ modalOpen = false }: { modalOpen?: bool
             <circle cx={pos.x} cy={pos.y} r={R} fill="none" stroke={C} strokeWidth={1.1} />
             <circle cx={pos.x} cy={pos.y} r={DOT} fill={C} />
           </svg>
-          <div style={{ position: "fixed", left: pos.x + R + ARM + 6, top: pos.y - 11, fontFamily: "monospace", fontSize: 11, lineHeight: 1.8, color: INK, userSelect: "none", whiteSpace: "nowrap" }}>
+          <div style={{ position: "fixed", left: pos.x + R + ARM + 6, top: pos.y - 11, fontFamily: "monospace", fontSize: 11, lineHeight: 1.8, color: INK, userSelect: "none", whiteSpace: "nowrap", opacity: plain ? 0 : 1, transition: "opacity 0.3s ease" }}>
             <div>X: {Math.round(pos.x)}</div>
             <div>Y: {Math.round(pos.y)}</div>
           </div>

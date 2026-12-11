@@ -316,12 +316,17 @@ function Seal({ intro, target, onOpen }: { intro: boolean, target: { x: number, 
             <feComposite in="d" in2="speck" operator="in" />
           </filter>
           <path id="seal-ring" d="M100 100 m-66 0 a66 66 0 1 1 132 0 a66 66 0 1 1 -132 0" />
+          {/* reveals the ring of lettering as if it were being written around the circle */}
+          <mask id="seal-write">
+            <circle cx="100" cy="100" r="66" fill="none" stroke="#fff" strokeWidth="30" pathLength={1}
+              transform="rotate(-178 100 100)" className="seal-draw" style={{ animationDelay: '0.55s', animationDuration: '1.1s' }} />
+          </mask>
         </defs>
         <g filter="url(#seal-rough)" fill="none" stroke={INK}>
-          <circle cx="100" cy="100" r="88" strokeWidth="4" />
-          <circle cx="100" cy="100" r="50" strokeWidth="2" />
-          <text fontFamily="monospace" fontSize="16" letterSpacing="3.4" fill={INK} stroke="none"><textPath href="#seal-ring">MASHA KURITSYN · PORTFOLIO ·</textPath></text>
-          <text x="100" y="114" textAnchor="middle" fontFamily="Inria Serif, serif" fontStyle="italic" fontSize="42" fill={INK} stroke="none">mk</text>
+          <circle cx="100" cy="100" r="88" strokeWidth="4" pathLength={1} transform="rotate(-90 100 100)" className="seal-draw" />
+          <circle cx="100" cy="100" r="50" strokeWidth="2" pathLength={1} transform="rotate(90 100 100)" className="seal-draw" style={{ animationDelay: '0.3s' }} />
+          <text fontFamily="monospace" fontSize="16" letterSpacing="3.4" fill={INK} stroke="none" mask="url(#seal-write)"><textPath href="#seal-ring">MASHA KURITSYN · PORTFOLIO ·</textPath></text>
+          <text x="100" y="114" textAnchor="middle" fontFamily="Inria Serif, serif" fontStyle="italic" fontSize="42" fill={INK} stroke="none" className="seal-ink">mk</text>
         </g>
       </svg>
     </button>
@@ -492,11 +497,17 @@ function App() {
       // faint Figma-canvas dot grid
       background: 'radial-gradient(circle, #d6d6d6 1px, transparent 1.3px) 0 0 / 22px 22px, #f5f5f5',
     }}>
-      <DesignCanvas />
-      <DesignerCursor modalOpen={!!activeProject} />
+      <DesignCanvas shown={!intro} />
+      <DesignerCursor modalOpen={!!activeProject} plain={intro} />
 
       <style>{`
         @keyframes thump { 0% { transform: scale(1.14); } 100% { transform: scale(1); } }
+        .seal-draw { stroke-dasharray: 1; stroke-dashoffset: 1; animation: sealDraw 0.9s cubic-bezier(0.55, 0, 0.3, 1) forwards; }
+        @keyframes sealDraw { to { stroke-dashoffset: 0; } }
+        .seal-ink { opacity: 0; transform-box: fill-box; transform-origin: center; animation: sealInk 0.5s ease 1.45s forwards; }
+        @keyframes sealInk { from { opacity: 0; transform: scale(0.92); } to { opacity: 1; transform: none; } }
+        @keyframes show { to { opacity: 1; } }
+        @keyframes drip { 0% { transform: scaleY(0); transform-origin: top; } 45% { transform: scaleY(1); transform-origin: top; } 55% { transform: scaleY(1); transform-origin: bottom; } 100% { transform: scaleY(0); transform-origin: bottom; } }
         @keyframes bounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
         @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
         @media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01s !important; animation-duration: 0.01s !important; } }
@@ -548,12 +559,10 @@ function App() {
           position: 'absolute', bottom: 36, left: '50%', transform: 'translateX(-50%)', zIndex: 6,
           background: 'none', border: 'none', padding: 8, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6,
           opacity: intro ? 1 : 0, pointerEvents: intro ? 'auto' : 'none',
-          transition: intro ? 'opacity 0.6s ease 0.6s' : 'opacity 0.3s ease',
+          transition: intro ? 'opacity 0.8s ease 1.6s' : 'opacity 0.3s ease',
         }}>
-        <span style={{ fontSize: 12, fontFamily: 'monospace', color: INK, letterSpacing: '0.1em' }}>scroll</span>
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={INK} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ animation: 'bounce 1.4s infinite' }}>
-          <path d="M12 5v14M5 12l7 7 7-7"/>
-        </svg>
+        <span style={{ fontSize: 11, fontFamily: 'monospace', color: INK, letterSpacing: '0.14em', animation: 'fadeUp 0.8s ease 1.7s both' }}>scroll to open</span>
+        <span aria-hidden="true" style={{ display: 'block', width: 1, height: 34, background: ACCENT, opacity: 0, animation: 'show 0.01s linear 2.1s forwards, drip 1.8s cubic-bezier(0.65, 0, 0.35, 1) 2.1s infinite' }} />
       </button>
 
       {/* LEFT — holds the space for the hero, plus contact links that appear after the intro */}
@@ -580,10 +589,8 @@ function App() {
         transition: intro ? 'opacity 0.4s ease, transform 0.4s ease' : `opacity 0.8s ease 0.3s, transform 0.9s ${EASE} 0.3s`,
       }}>
         <div style={{ position: 'fixed', bottom: 28, right: 48, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, opacity: showArrow && !intro ? 1 : 0, transition: 'opacity 0.5s', pointerEvents: 'none', zIndex: 100 }}>
-          <span style={{ fontSize: 12, fontFamily: 'monospace', color: INK, letterSpacing: '0.1em' }}>scroll</span>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke={INK} strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" style={{ animation: 'bounce 1.4s infinite' }}>
-            <path d="M12 5v14M5 12l7 7 7-7"/>
-          </svg>
+          <span style={{ fontSize: 11, fontFamily: 'monospace', color: INK, letterSpacing: '0.14em' }}>scroll</span>
+          <span aria-hidden="true" style={{ display: 'block', width: 1, height: 28, background: ACCENT, animation: 'drip 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite' }} />
         </div>
 
         <section id="projects" style={{ ...sectionStyle, height: 'auto', minHeight: '100vh', paddingTop: 'min(18vh, 150px)', paddingBottom: 72 }}>
