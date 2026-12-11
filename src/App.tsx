@@ -276,36 +276,55 @@ function EmbeddedSite({ url }: { url: string }) {
   )
 }
 
-function TypingName({ onReveal }: { onReveal?: () => void }) {
-  const [displayed, setDisplayed] = useState('')
-  const [typing, setTyping] = useState(true)
-  const [showBox, setShowBox] = useState(true)
+// The name, with a selection frame that shows on hover (it used to type itself out)
+function NameTitle() {
   const [hovered, setHovered] = useState(false)
-
-  useEffect(() => {
-    if (!typing) return
-    if (displayed.length === FULL_NAME.length) {
-      setTimeout(() => { setTyping(false); setShowBox(false) }, 500)
-      return
-    }
-    if (displayed.length === 12) onReveal?.() // "Masha Kurits" — start bringing in the rest while the last name finishes
-    const t = setTimeout(() => setDisplayed(FULL_NAME.slice(0, displayed.length + 1)), 72)
-    return () => clearTimeout(t)
-  }, [displayed, typing])
-
   return (
     <div data-own-frame="" style={{ position: 'relative', display: 'inline-block' }}
       onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}>
-      <SelectionBox label="h1" visible={showBox || hovered} inset={`-6px -${FRAME_X}px`} />
-      {/* The hidden copy of the full name keeps the width fixed while letters type in, so the layout doesn't jump */}
-      <h1 style={{ fontSize: 62, fontWeight: 400, margin: 0, fontFamily: 'Inria Serif, serif', lineHeight: 1.05, whiteSpace: 'nowrap', position: 'relative' }}>
-        <span style={{ visibility: 'hidden' }}>{FULL_NAME}</span>
-        <span style={{ position: 'absolute', left: 0, top: 0 }}>
-          {displayed}
-          {typing && <span style={{ display: 'inline-block', width: 3, height: '0.85em', background: ACCENT, marginLeft: 3, verticalAlign: 'middle', animation: 'blink 0.7s infinite' }} />}
-        </span>
-      </h1>
+      <SelectionBox label="h1" visible={hovered} inset={`-6px -${FRAME_X}px`} />
+      <h1 style={{ fontSize: 62, fontWeight: 400, margin: 0, fontFamily: 'Inria Serif, serif', lineHeight: 1.05, whiteSpace: 'nowrap' }}>{FULL_NAME}</h1>
     </div>
+  )
+}
+
+// Ink seal: the opening screen. On scroll it presses onto the corner of the photo.
+// Placeholder design until Masha's own sketch replaces it.
+function Seal({ intro, target, onOpen }: { intro: boolean, target: { x: number, y: number } | null, onOpen: () => void }) {
+  const [pressed, setPressed] = useState(false)
+  useEffect(() => {
+    if (intro) { setPressed(false); return }
+    const t = setTimeout(() => setPressed(true), 950)
+    return () => clearTimeout(t)
+  }, [intro])
+  const landed = !intro && target
+  return (
+    <button onClick={() => intro && onOpen()} aria-label={intro ? 'Open portfolio' : 'Masha Kuritsyn seal'} tabIndex={intro ? 0 : -1}
+      style={{
+        position: 'fixed', zIndex: 7, width: 96, height: 96, padding: 0, border: 0, background: 'none', cursor: intro ? 'pointer' : 'default',
+        left: landed ? target.x : '50%', top: landed ? target.y : '50%',
+        transform: landed ? 'translate(-50%, -50%) scale(1) rotate(-14deg)' : 'translate(-50%, -50%) scale(2.7)',
+        transition: `left ${MOVE}, top ${MOVE}, transform ${MOVE}`,
+      }}>
+      <svg viewBox="0 0 200 200" width="96" height="96" aria-hidden="true"
+        style={{ display: 'block', mixBlendMode: 'multiply', animation: pressed ? 'thump 0.35s cubic-bezier(0.3, 1.6, 0.5, 1)' : 'none' }}>
+        <defs>
+          <filter id="seal-rough" x="-10%" y="-10%" width="120%" height="120%">
+            <feTurbulence type="fractalNoise" baseFrequency=".9" numOctaves={2} seed={4} result="n" />
+            <feDisplacementMap in="SourceGraphic" in2="n" scale={2.6} result="d" />
+            <feColorMatrix in="n" type="matrix" values="0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 -1.6 1.25" result="speck" />
+            <feComposite in="d" in2="speck" operator="in" />
+          </filter>
+          <path id="seal-ring" d="M100 100 m-66 0 a66 66 0 1 1 132 0 a66 66 0 1 1 -132 0" />
+        </defs>
+        <g filter="url(#seal-rough)" fill="none" stroke={INK}>
+          <circle cx="100" cy="100" r="88" strokeWidth="4" />
+          <circle cx="100" cy="100" r="50" strokeWidth="2" />
+          <text fontFamily="monospace" fontSize="16" letterSpacing="3.4" fill={INK} stroke="none"><textPath href="#seal-ring">MASHA KURITSYN · PORTFOLIO ·</textPath></text>
+          <text x="100" y="114" textAnchor="middle" fontFamily="Inria Serif, serif" fontStyle="italic" fontSize="42" fill={INK} stroke="none">mk</text>
+        </g>
+      </svg>
+    </button>
   )
 }
 
@@ -353,9 +372,7 @@ function App() {
   const lastScroll = useRef(0)
   const hero = useRef<HTMLDivElement>(null)
   const heroParts = useRef<(HTMLDivElement | null)[]>([])
-  const [centerShift, setCenterShift] = useState<number[]>([])
-  const [introScale, setIntroScale] = useState(1.12)
-  const [heroOpen, setHeroOpen] = useState(false)       // photo + major/school revealed
+  const [heroOpen, setHeroOpen] = useState(true)        // photo + major/school revealed
   const [heroSettled, setHeroSettled] = useState(false) // finished growing, safe to stop clipping
 
   useEffect(() => {
@@ -373,20 +390,21 @@ function App() {
     lockUntil.current = Date.now() + 1100 // ignore leftover trackpad momentum while it animates
   }
 
-  // Measure each line so it can sit centered during the intro, then glide back to left-aligned
+  // Where the seal lands: the top-right corner of the photo
+  const [sealTarget, setSealTarget] = useState<{ x: number, y: number } | null>(null)
   useEffect(() => {
     const measure = () => {
-      const parts = heroParts.current.filter(Boolean) as HTMLDivElement[]
-      const widest = Math.max(...parts.map(p => p.offsetWidth))
-      setCenterShift(heroParts.current.map(p => p ? (widest - p.offsetWidth) / 2 : 0))
-      const h = hero.current
-      if (h) setIntroScale(Math.min(1.12, (window.innerWidth - 48) / h.offsetWidth, (window.innerHeight - 120) / h.offsetHeight))
+      const photo = heroParts.current[0]
+      if (!photo) return
+      const r = photo.getBoundingClientRect()
+      const t = hero.current?.style.transform && intro ? 12 : 0 // ignore the small lift while hidden
+      setSealTarget({ x: r.left + 148 - 6, y: r.top - t + 4 })
     }
     measure()
     document.fonts?.ready.then(measure)
     window.addEventListener('resize', measure)
     return () => window.removeEventListener('resize', measure)
-  }, [heroSettled])
+  }, [heroSettled, intro])
 
   useEffect(() => {
     const atTop = () => (rightCol.current?.scrollTop ?? 0) <= 0
@@ -478,7 +496,7 @@ function App() {
       <DesignerCursor modalOpen={!!activeProject} />
 
       <style>{`
-        @keyframes blink { 0%,100% { opacity: 1; } 50% { opacity: 0; } }
+        @keyframes thump { 0% { transform: scale(1.14); } 100% { transform: scale(1); } }
         @keyframes bounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(6px); } }
         @keyframes fadeUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
         @media (prefers-reduced-motion: reduce) { * { transition-duration: 0.01s !important; animation-duration: 0.01s !important; } }
@@ -487,23 +505,21 @@ function App() {
       {/* HERO — photo, name, major, school. Centered on load, slides into the left column on scroll */}
       <div ref={hero} style={{
         position: 'absolute', zIndex: 5,
-        left: intro ? '50%' : 122,
-        top: intro ? '50%' : '17vh',
-        transform: intro ? `translate(-50%, -50%) scale(${introScale})` : 'translate(0, 0) scale(1)',
-        transition: `left ${MOVE}, top ${MOVE}, transform ${MOVE}`,
+        left: 122, top: '17vh',
+        opacity: intro ? 0 : 1, transform: intro ? 'translateY(12px)' : 'none', pointerEvents: intro ? 'none' : 'auto',
+        transition: intro ? 'opacity 0.3s ease, transform 0.3s ease' : `opacity 0.7s ease 0.45s, transform 0.8s ${EASE} 0.45s`,
         display: 'flex', flexDirection: 'column', alignItems: 'flex-start',
       }}>
-        {/* Step 1: only the name, typing in. Step 2: space opens above/below it (name eases down a little)
-            while the photo pops up and the major + school fade in together. */}
+        {/* Photo, name, major and school. Hidden while the seal is centered; fade in as it presses onto the photo. */}
         {[
           { collapsible: true, el: <div style={{ paddingBottom: 28 }}><Photo shown={heroOpen} framed={heroSettled} /></div> },
-          { collapsible: false, el: <TypingName onReveal={() => setHeroOpen(true)} /> },
+          { collapsible: false, el: <NameTitle /> },
           { collapsible: true, el: <FramedLine top={18} bottom={6} framed={heroSettled}><p style={{ fontSize: 19, color: '#444', margin: 0, fontFamily: 'Inria Serif, serif', ...popIn(heroOpen, 0.1) }}>Cognitive Science · ML · Design</p></FramedLine> },
           { collapsible: true, el: <FramedLine top={0} bottom={0} framed={heroSettled}><p style={{ fontSize: 19, color: '#666', margin: 0, fontFamily: 'Inria Serif, serif', ...popIn(heroOpen, 0.2) }}>UC San Diego</p></FramedLine> },
         ].map(({ collapsible, el }, i) => (
           <div key={i} ref={r => { heroParts.current[i] = r }}
             style={{
-              width: 'fit-content', transform: `translateX(${intro ? centerShift[i] ?? 0 : 0}px)`, transition: `transform ${MOVE}, grid-template-rows 0.9s ${EASE}`,
+              width: 'fit-content', transition: `grid-template-rows 0.9s ${EASE}`,
               ...(collapsible ? { display: 'grid', gridTemplateRows: heroOpen ? '1fr' : '0fr' } : {}),
             }}>
             {collapsible ? <div style={{ minHeight: 0, overflow: heroSettled ? 'visible' : 'hidden' }}>{el}</div> : el}
@@ -523,6 +539,8 @@ function App() {
             })}
         </nav>
       </div>
+
+      <Seal intro={intro} target={sealTarget} onOpen={() => goIntro(false)} />
 
       {/* Scroll hint shown only on the intro screen */}
       <button onClick={() => goIntro(false)} aria-label="Scroll to projects"
