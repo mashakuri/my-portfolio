@@ -11,6 +11,9 @@ export default function DesignerCursor({ modalOpen = false, plain = false }: { m
   const C = "#C6B3E3"
   const INK = "#7E6996" // muted text purple
 
+  // leaving the opening screen: drop any box that was measured while it was showing
+  useEffect(() => { if (plain) setBox(null) }, [plain])
+
   useEffect(() => {
     const onMove = (e: MouseEvent) => {
       if (modalOpen) { setVisible(false); return }

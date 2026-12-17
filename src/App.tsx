@@ -299,7 +299,7 @@ function Seal({ intro, target, onOpen }: { intro: boolean, target: { x: number, 
   }, [intro])
   const landed = !intro && target
   return (
-    <button onClick={() => intro && onOpen()} aria-label={intro ? 'Open portfolio' : 'Masha Kuritsyn seal'} tabIndex={intro ? 0 : -1}
+    <button onClick={() => intro && onOpen()} aria-label={intro ? 'Open portfolio' : 'Masha Kuritsyn seal'} tabIndex={intro ? 0 : -1} data-own-frame=""
       style={{
         position: 'fixed', zIndex: 7, width: 96, height: 96, padding: 0, border: 0, background: 'none', cursor: intro ? 'pointer' : 'default',
         left: landed ? target.x : '50%', top: landed ? target.y : '50%',
@@ -645,13 +645,13 @@ function App() {
         opacity: intro ? 0 : 1, transform: intro ? 'translateX(60px)' : 'none', pointerEvents: intro ? 'none' : 'auto',
         transition: intro ? 'opacity 0.4s ease, transform 0.4s ease' : `opacity 0.8s ease 0.3s, transform 0.9s ${EASE} 0.3s`,
       }}>
-        <div style={{ position: 'fixed', bottom: 28, right: 48, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, opacity: showArrow && !intro ? 1 : 0, transition: 'opacity 0.5s', pointerEvents: 'none', zIndex: 100 }}>
+        <div style={{ position: 'fixed', bottom: 28, right: 14, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, opacity: showArrow && !intro ? 1 : 0, transition: 'opacity 0.5s', pointerEvents: 'none', zIndex: 100 }}>
           <span style={{ fontSize: 11, fontFamily: 'monospace', color: INK, letterSpacing: '0.14em' }}>scroll</span>
           <span aria-hidden="true" style={{ display: 'block', width: 1, height: 28, background: ACCENT, animation: 'drip 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite' }} />
         </div>
 
-        <section id="projects" style={{ ...sectionStyle, height: 'auto', minHeight: '100vh', paddingTop: 'min(18vh, 150px)', paddingBottom: 72 }}>
-          <p style={{ fontSize: 10, letterSpacing: '0.15em', color: '#888', textTransform: 'uppercase', fontFamily: 'monospace', marginBottom: 28, marginTop: 0 }}>Projects</p>
+        <section id="projects" style={{ ...sectionStyle, height: 'auto', minHeight: '100vh', paddingTop: 'calc(17vh - 33px)', paddingBottom: 72 }}>
+          <p style={{ fontSize: 10, letterSpacing: '0.15em', color: '#888', textTransform: 'uppercase', fontFamily: 'monospace', marginBottom: 20, marginTop: 0, lineHeight: '13px' }}>Projects</p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '28px 16px', maxWidth: 760 }}>
             {projects.map(p => <ProjectTile key={p.id} p={p} onOpen={() => setActiveProject(p)} />)}
           </div>
