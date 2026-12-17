@@ -361,6 +361,63 @@ function ImageCarousel({ images, bg = '#111', wide = false }: { images: string[]
   )
 }
 
+// How each project shows on the home grid: picture, two brand colours, and the kind of thing it is
+const TILES: Record<string, { img: string, kind: 'phone' | 'site' | 'art', url?: string, colors: [string, string], type: string }> = {
+  'Kitchens for Good Mural': { img: '/KFG_MURAL.jpg', kind: 'art', colors: ['#1F3D1A', '#C7562A'], type: 'Mural + Site' },
+  'SolSpace': { img: '/MAP.png', kind: 'phone', colors: ['#1E2A4A', '#F2C230'], type: 'Mobile App' },
+  'Mylo': { img: '/MYLO.png', kind: 'phone', colors: ['#5E7A55', '#1A1A1A'], type: 'Mobile App' },
+  'Dear, There.': { img: '/ONE.png', kind: 'site', url: 'dear-there.vercel.app', colors: ['#E0632E', '#9DC0DA'], type: 'Web App' },
+  'Habitat for Humanity Redesign': { img: '/HOME.png', kind: 'site', url: 'habitat.org', colors: ['#1E2B55', '#F4C542'], type: 'Website Redesign' },
+}
+
+// A square tile in the style of a gallery wall: the work on grey, a two-line caption underneath
+function ProjectTile({ p, onOpen }: { p: typeof projects[0], onOpen: () => void }) {
+  const [hovered, setHovered] = useState(false)
+  const t = TILES[p.title]
+  const cut = p.tag.lastIndexOf(' · ')
+  const date = cut > -1 ? p.tag.slice(cut + 3) : ''
+  const lift: React.CSSProperties = { transform: hovered ? 'translateY(-4px)' : 'none', transition: `transform 0.5s ${EASE}` }
+  const chip = (c: string): React.CSSProperties => ({ width: 11, height: 11, background: c, flexShrink: 0 })
+  return (
+    <button onClick={onOpen} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
+      aria-label={`Open ${p.title} case study`} data-own-frame=""
+      style={{ all: 'unset', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start', cursor: 'pointer', minWidth: 0, width: '100%', boxSizing: 'border-box' }}>
+      <div style={{ position: 'relative' }}>
+      <div style={{ position: 'relative', aspectRatio: '1 / 1', background: '#ebebeb', overflow: 'hidden', display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
+        {t?.kind === 'phone' && (
+          <img src={t.img} alt="" style={{ height: '78%', borderRadius: 28, boxShadow: '0 12px 30px rgba(0,0,0,0.14)', ...lift }} />
+        )}
+        {t?.kind === 'site' && (
+          <div style={{ position: 'absolute', left: '9%', top: '16%', width: '112%', background: '#fff', borderRadius: 6, overflow: 'hidden', boxShadow: '0 12px 30px rgba(0,0,0,0.10)', ...lift }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 5, padding: '6px 10px', borderBottom: '1px solid #eee' }}>
+              {[0, 1, 2].map(i => <span key={i} style={{ width: 6, height: 6, borderRadius: '50%', background: '#e2e2e2' }} />)}
+              <span style={{ marginLeft: 8, fontSize: 8, fontFamily: 'monospace', color: '#aaa' }}>{t.url}</span>
+            </div>
+            <img src={t.img} alt="" style={{ display: 'block', width: '100%' }} />
+          </div>
+        )}
+        {t?.kind === 'art' && (
+          <img src={t.img} alt="" style={{ height: '80%', boxShadow: '0 12px 30px rgba(0,0,0,0.14)', ...lift }} />
+        )}
+      </div>
+        <SelectionBox label={p.title} visible={hovered} inset="-6px" />
+      </div>
+      <div style={{ padding: '12px 2px 0', display: 'flex', flexDirection: 'column', gap: 4, minWidth: 0 }}>
+        <div style={{ display: 'flex', alignItems: 'baseline', gap: 10 }}>
+          <span style={{ ...chip(t?.colors[0] ?? ACCENT), alignSelf: 'center' }} />
+          <span style={{ fontSize: 19, fontFamily: 'Inria Serif, serif', color: '#222', flex: 1, minWidth: 0, lineHeight: 1.15 }}>{p.title}</span>
+          <span style={{ fontSize: 11, fontFamily: 'monospace', color: INK, whiteSpace: 'nowrap' }}>{t?.type}</span>
+        </div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+          <span style={chip(t?.colors[1] ?? INK)} />
+          <span style={{ fontSize: 11, fontFamily: 'monospace', color: '#999', whiteSpace: 'nowrap' }}>{date}</span>
+          <span style={{ fontSize: 11, fontFamily: 'monospace', color: '#aaa', textAlign: 'right', flex: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{p.org}</span>
+        </div>
+      </div>
+    </button>
+  )
+}
+
 function App() {
   const [activeProject, setActiveProject] = useState<typeof projects[0] | null>(null)
   const [showArrow, setShowArrow] = useState(true)
@@ -595,39 +652,11 @@ function App() {
 
         <section id="projects" style={{ ...sectionStyle, height: 'auto', minHeight: '100vh', paddingTop: 'min(18vh, 150px)', paddingBottom: 72 }}>
           <p style={{ fontSize: 10, letterSpacing: '0.15em', color: '#888', textTransform: 'uppercase', fontFamily: 'monospace', marginBottom: 28, marginTop: 0 }}>Projects</p>
-          <div style={{ display: 'flex', flexDirection: 'column', gap: 10, maxWidth: 680 }}>
-            {projects.map(p => (
-              <div key={p.id} onClick={() => setActiveProject(p)}
-                style={{ border: '1px dashed #ddd', background: '#f5f5f5', padding: '15px 22px', transition: 'border-color 0.2s', cursor: 'pointer' }}
-                onMouseEnter={e => (e.currentTarget.style.borderColor = ACCENT)}
-                onMouseLeave={e => (e.currentTarget.style.borderColor = '#ddd')}
-              >
-                {(() => {
-                  // tag reads "Role · Role · Date" — role goes top-right, date sits under it
-                  const cut = p.tag.lastIndexOf(' · ')
-                  const role = cut > -1 ? p.tag.slice(0, cut) : p.tag
-                  const date = cut > -1 ? p.tag.slice(cut + 3) : ''
-                  return (
-                    <>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 24, marginBottom: 4 }}>
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                          {p.logo && <img src={p.logo} alt="" style={{ width: 28, height: 28, objectFit: 'contain', borderRadius: 4 }} />}
-                          <p style={{ fontSize: 19, fontWeight: 400, margin: 0, fontFamily: 'Inria Serif, serif' }}>{p.title}</p>
-                        </div>
-                        <span style={{ fontSize: 11, color: INK, fontFamily: 'monospace', textAlign: 'right', whiteSpace: 'nowrap' }}>{role}</span>
-                      </div>
-                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: 24, marginTop: 4 }}>
-                        <p style={{ fontSize: 12, color: '#aaa', margin: 0, fontFamily: 'monospace' }}>{p.org}</p>
-                        <span style={{ fontSize: 11, color: '#999', fontFamily: 'monospace', textAlign: 'right', whiteSpace: 'nowrap' }}>{date}</span>
-                      </div>
-                    </>
-                  )
-                })()}
-              </div>
-            ))}
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '28px 16px', maxWidth: 760 }}>
+            {projects.map(p => <ProjectTile key={p.id} p={p} onOpen={() => setActiveProject(p)} />)}
           </div>
           {/* Toolkit: one button that unfolds the skill tags */}
-          <div style={{ maxWidth: 680, marginTop: 24 }}>
+          <div style={{ maxWidth: 760, marginTop: 32 }}>
             <button onClick={() => setToolkitOpen(o => !o)} aria-expanded={toolkitOpen}
               style={{ fontSize: 11, fontFamily: 'monospace', color: toolkitOpen ? INK : '#999', border: `1px dashed ${toolkitOpen ? ACCENT : '#ddd'}`, background: '#f5f5f5', padding: '6px 14px', letterSpacing: '0.05em', display: 'flex', alignItems: 'center', gap: 8, transition: 'all 0.2s' }}
               onMouseEnter={e => { e.currentTarget.style.borderColor = ACCENT; e.currentTarget.style.color = INK }}
