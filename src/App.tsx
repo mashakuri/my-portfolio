@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import DesignerCursor from './DesignerCursor'
 import DesignCanvas from './DesignCanvas'
+import { CASE_PAGES, CaseStudyPage } from './CaseStudy'
 
 // Toolkit, grouped (matches the resume)
 const skillGroups = [
@@ -358,6 +359,10 @@ function ImageCarousel({ images, bg = '#111', wide = false }: { images: string[]
   )
 }
 
+// Projects with a full case-study page (by title → page slug)
+const PAGE_SLUG: Record<string, string> = { 'MagicMatch': 'magicmatch' }
+const slugFromPath = () => { const m = window.location.pathname.match(/^\/work\/([\w-]+)/); return m && CASE_PAGES[m[1]] ? m[1] : null }
+
 // How each project shows on the home grid: picture, two brand colours, and the kind of thing it is
 const TILES: Record<string, { img: string, kind: 'phone' | 'site' | 'art', url?: string, colors: [string, string], type: string }> = {
   'Kitchens for Good Mural': { img: '/KFG_MURAL.jpg', kind: 'art', colors: ['#1F3D1A', '#C7562A'], type: 'Mural + Site' },
@@ -417,14 +422,23 @@ function ProjectTile({ p, onOpen }: { p: typeof projects[0], onOpen: () => void 
 
 function App() {
   const [activeProject, setActiveProject] = useState<typeof projects[0] | null>(null)
+  // Full-page case study, kept in the URL (/work/<slug>) so it can be linked and the back button works
+  const [pageSlug, setPageSlug] = useState<string | null>(slugFromPath)
+  const openPage = (slug: string) => { window.history.pushState({}, '', `/work/${slug}`); setPageSlug(slug) }
+  const closePage = () => { if (window.history.state && slugFromPath()) window.history.back(); else { window.history.pushState({}, '', '/'); setPageSlug(null) } }
+  useEffect(() => {
+    const onPop = () => setPageSlug(slugFromPath())
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
   const [showArrow, setShowArrow] = useState(true)
   const [activeSection, setActiveSection] = useState('projects')
   const [toolkitOpen, setToolkitOpen] = useState(false)
   const rightCol = useRef<HTMLDivElement>(null)
 
   // ── Intro: name + photo start centered, then slide to the left on the first scroll ──
-  const [intro, setIntro] = useState(true)
-  const introRef = useRef(true)
+  const [intro, setIntro] = useState(!slugFromPath())
+  const introRef = useRef(!slugFromPath())
   const modalRef = useRef(false)
   const lockUntil = useRef(0)
   const lastWheel = useRef(0)
@@ -440,7 +454,7 @@ function App() {
     return () => clearTimeout(t)
   }, [heroOpen])
 
-  useEffect(() => { modalRef.current = !!activeProject }, [activeProject])
+  useEffect(() => { modalRef.current = !!activeProject || !!pageSlug }, [activeProject, pageSlug])
 
   const goIntro = (v: boolean) => {
     introRef.current = v
@@ -493,7 +507,7 @@ function App() {
       else if (!introRef.current && dy < -30 && touchStartedAtTop) goIntro(true)
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') { setActiveProject(null); return }
+      if (e.key === 'Escape') { setActiveProject(null); if (slugFromPath()) window.history.back(); return }
       if (modalRef.current) return
       if (introRef.current && ['ArrowDown', 'PageDown', ' ', 'Enter'].includes(e.key)) { e.preventDefault(); goIntro(false) }
       else if (!introRef.current && ['ArrowUp', 'PageUp'].includes(e.key) && atTop()) { e.preventDefault(); goIntro(true) }
@@ -642,7 +656,7 @@ function App() {
         opacity: intro ? 0 : 1, transform: intro ? 'translateX(60px)' : 'none', pointerEvents: intro ? 'none' : 'auto',
         transition: intro ? 'opacity 0.4s ease, transform 0.4s ease' : `opacity 0.8s ease 0.3s, transform 0.9s ${EASE} 0.3s`,
       }}>
-        <div style={{ position: 'fixed', bottom: 28, right: 14, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, opacity: showArrow && !intro ? 1 : 0, transition: 'opacity 0.5s', pointerEvents: 'none', zIndex: 100 }}>
+        <div style={{ position: 'fixed', bottom: 28, right: 14, display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6, opacity: showArrow && !intro && !pageSlug ? 1 : 0, transition: 'opacity 0.5s', pointerEvents: 'none', zIndex: 100 }}>
           <span style={{ fontSize: 11, fontFamily: 'monospace', color: INK, letterSpacing: '0.14em' }}>scroll</span>
           <span aria-hidden="true" style={{ display: 'block', width: 1, height: 28, background: ACCENT, animation: 'drip 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite' }} />
         </div>
@@ -650,7 +664,7 @@ function App() {
         <section id="projects" style={{ ...sectionStyle, height: 'auto', minHeight: '100vh', paddingTop: 'calc(17vh - 33px)', paddingBottom: 72 }}>
           <p style={{ fontSize: 10, letterSpacing: '0.15em', color: '#888', textTransform: 'uppercase', fontFamily: 'monospace', marginBottom: 20, marginTop: 0, lineHeight: '13px' }}>Projects</p>
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '28px 16px', maxWidth: 760 }}>
-            {projects.map(p => <ProjectTile key={p.id} p={p} onOpen={() => setActiveProject(p)} />)}
+            {projects.map(p => <ProjectTile key={p.id} p={p} onOpen={() => PAGE_SLUG[p.title] ? openPage(PAGE_SLUG[p.title]) : setActiveProject(p)} />)}
           </div>
           {/* Toolkit: one button that unfolds the skill tags */}
           <div style={{ maxWidth: 760, marginTop: 32 }}>
@@ -739,6 +753,13 @@ function App() {
       </div>
 
       {/* Modal */}
+      {pageSlug && (() => {
+        const withPages = projects.filter(p => PAGE_SLUG[p.title])
+        const i = withPages.findIndex(p => PAGE_SLUG[p.title] === pageSlug)
+        const nxt = withPages.length > 1 ? withPages[(i + 1) % withPages.length] : null
+        return <CaseStudyPage page={CASE_PAGES[pageSlug]} onBack={closePage} next={nxt ? { title: nxt.title, go: () => openPage(PAGE_SLUG[nxt.title]) } : undefined} />
+      })()}
+
       {activeProject && (
         <div onClick={() => setActiveProject(null)} data-modal=""
           style={{ position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.3)', zIndex: 9998, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
