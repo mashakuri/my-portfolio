@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, createContext, useContext } from 'react'
 import DesignerCursor from './DesignerCursor'
 import DesignCanvas from './DesignCanvas'
 
@@ -145,36 +145,32 @@ const projects = [
     }
   },
   {
-    id: 4,
-    title: 'Habitat for Humanity Redesign',
-    logo: '/DFA.png',
-    tag: 'UX Researcher · Sep 2025 – Jan 2026',
-    org: 'UCSD Design for America',
+    id: 6,
+    title: 'MagicMatch',
+    logo: '/MAGICMATCH_LOGO.png',
+    tag: 'Designer · Fall 2026',
+    org: 'UCSD Design Lab · AIP Mini-Sprint',
     caseStudy: {
-      tagline: 'Making affordable housing accessible',
-      question: 'How might we streamline the experience of finding and accessing volunteer opportunities on Habitat for Humanity\'s website?',
-      inspiration: 'Habitat for Humanity\'s website had no clear visual hierarchy. It was hard to navigate, the mission was unclear, and getting involved required too many steps. As UX researcher on the team, I led the research process to understand where users were getting lost and what they actually needed.',
-      solution: 'A full redesign of the website with simplified navigation, condensed information architecture, and an integrated local map to help users find volunteer opportunities near them. We also added user testimonials and improved language accessibility throughout.',
+      tagline: 'One new person in the Design Lab every 2 weeks',
+      question: 'How might we help Design Lab members meet researchers outside their own labs?',
+      inspiration: 'The Design Lab\'s mission depends on people from different fields working together, but most members stay inside their own labs. People told us it\'s uncomfortable to reach out to researchers they don\'t know, first conversations feel awkward, they aren\'t sure whether Slack or email is appropriate, and they don\'t know what most people in the lab research.',
+      solution: 'MagicMatch is a Slack bot that introduces you to one person from a different lab every 2 weeks, with everything you need to make the first conversation easy.',
       features: [
-        { name: 'Simplified Navigation', desc: 'Dropdown menus and condensed information reduce clutter and cognitive load, making key actions easier to find.' },
-        { name: 'Local Volunteer Map', desc: 'An integrated map lets users find volunteer opportunities in their area without digging through menus.' },
-        { name: 'Visual Hierarchy', desc: 'Dark blue and black accents create contrast; blue and green tones evoke growth and community, aligned with HFH\'s mission.' },
-        { name: 'Clearer Mission', desc: 'Restructured content and stronger copywriting make it immediately clear who HFH is and how to get involved.' },
+        { name: 'Matched on what you want', desc: 'Tell it what kind of researcher you are, who you\'d like to meet, and what you\'re looking for: research, mentorship, or a friend in the lab.' },
+        { name: 'One shared intro', desc: 'You both get the same message: what they research in their own words, why you matched, and what to talk about.' },
+        { name: 'Removes the awkward part', desc: 'A clear "just use Slack," plus times you\'re both free on your calendars. Say hi, schedule, or skip. Skips are anonymous.' },
+        { name: 'Light touch', desc: 'One check-in after you meet, and simple commands to pause, resume or change settings anytime.' },
       ],
-      stats: [
-        'Navigation too complex: users couldn\'t find volunteer or donation paths quickly',
-        'Mission unclear: first-time visitors didn\'t understand what HFH does or who it\'s for',
-        'No user testimonials or transparency about the organization\'s reach and impact',
-      ],
-      tools: 'Figma · UX Research · Surveys & Interviews',
-      future: 'Opportunity to grow the local map feature, improve language accessibility further, and build out a more robust volunteer onboarding flow.',
-      caseStudyLink: 'https://docs.google.com/presentation/d/1mgyq6FMy71UXnzh09HD3A4ds616NNhzQT-qGu3y3ZsU/present',
-      prototypeLink: 'https://www.figma.com/proto/SpNvakTWUibfkUTSG9iFIX/HFH-Design?node-id=179-126&t=Hu8wPXur4eKPhQ4F-1&starting-point-node-id=179%3A126',
+      stats: [],
+      tools: 'Slack · HTML/CSS/JS prototype',
+      future: '',
+      caseStudyLink: '',
+      prototypeLink: '',
       devpostLink: '',
-      role: 'UX Researcher · Led and designed research methods (surveys & semi-structured interviews), synthesized data into insights that informed user personas and design decisions. Team: Sally, Audrey, Jasmine, Yuki, Hiba.',
+      role: 'Designer · Team MEEP, Design Lab AIP mini-sprint',
       carouselBg: '#f5f5f5',
       wideImages: true,
-      images: ['/HOME.png', '/HOME2.png', '/SIGN.png', '/RESULTS.png'],
+      images: ['/MAGICMATCH.jpg'],
     }
   },
 ]
@@ -201,15 +197,28 @@ const revealed = (intro: boolean, delay = 0): React.CSSProperties => ({
   transition: intro ? 'opacity 0.3s ease, transform 0.3s ease' : `opacity 0.6s ease ${delay + 0.5}s, transform 0.6s ease ${delay + 0.5}s`,
 })
 
+// Drag + resize for the intro side. LayoutCtx is provided by App; PartCtx names the piece being framed,
+// so a SelectionBox inside a movable piece can turn its bottom-right corner into a resize handle.
+const LayoutCtx = createContext<{ startResize: (id: string, e: React.PointerEvent) => void } | null>(null)
+const PartCtx = createContext('')
+
 // Figma-style selection frame: dashed border, corner handles, optional label tag
 function SelectionBox({ label, visible, inset = '-8px -8px' }: { label?: string, visible: boolean, inset?: string }) {
   const corner: React.CSSProperties = { position: 'absolute', width: 5, height: 5, border: `1.5px solid ${ACCENT}`, background: '#f5f5f5', boxSizing: 'border-box' }
+  const layout = useContext(LayoutCtx)
+  const part = useContext(PartCtx)
   return (
     <div style={{ position: 'absolute', inset, border: `1px dashed ${ACCENT}`, pointerEvents: 'none', opacity: visible ? 1 : 0, transition: 'opacity 0.25s ease' }}>
       <div style={{ ...corner, top: -3, left: -3 }} />
       <div style={{ ...corner, top: -3, right: -3 }} />
       <div style={{ ...corner, bottom: -3, left: -3 }} />
-      <div style={{ ...corner, bottom: -3, right: -3 }} />
+      {layout && part ? (
+        // bigger invisible hit area around the visible corner, so it's easy to grab
+        <div onPointerDown={e => layout.startResize(part, e)} title="Drag to resize"
+          style={{ position: 'absolute', bottom: -10, right: -10, width: 19, height: 19, pointerEvents: visible ? 'auto' : 'none', cursor: 'nwse-resize', touchAction: 'none' }}>
+          <div style={{ ...corner, bottom: 7, right: 7, width: 7, height: 7, background: ACCENT }} />
+        </div>
+      ) : <div style={{ ...corner, bottom: -3, right: -3 }} />}
       {label && (
         <div style={{ position: 'absolute', top: -19, left: -1, background: TAG, color: '#fff', fontSize: 9, fontFamily: 'monospace', padding: '2px 6px', whiteSpace: 'nowrap', letterSpacing: '0.03em' }}>{label}</div>
       )}
@@ -290,7 +299,7 @@ function NameTitle() {
 
 // Ink seal: the opening screen. On scroll it presses onto the corner of the photo.
 // Placeholder design until Masha's own sketch replaces it.
-function Seal({ intro, target, onOpen }: { intro: boolean, target: { x: number, y: number } | null, onOpen: () => void }) {
+function Seal({ intro, target, instant = false, onOpen }: { intro: boolean, target: { x: number, y: number } | null, instant?: boolean, onOpen: () => void }) {
   const [pressed, setPressed] = useState(false)
   useEffect(() => {
     if (intro) { setPressed(false); return }
@@ -304,7 +313,7 @@ function Seal({ intro, target, onOpen }: { intro: boolean, target: { x: number, 
         position: 'fixed', zIndex: 7, width: 96, height: 96, padding: 0, border: 0, background: 'none', cursor: intro ? 'pointer' : 'default',
         left: landed ? target.x : '50%', top: landed ? target.y : '50%',
         transform: landed ? 'translate(-50%, -50%) scale(1) rotate(-14deg)' : 'translate(-50%, -50%) scale(2.7)',
-        transition: `left ${MOVE}, top ${MOVE}, transform ${MOVE}`,
+        transition: instant ? 'none' : `left ${MOVE}, top ${MOVE}, transform ${MOVE}`,
       }}>
       <svg viewBox="0 0 200 200" width="96" height="96" aria-hidden="true"
         style={{ display: 'block', mixBlendMode: 'multiply', animation: pressed ? 'thump 0.35s cubic-bezier(0.3, 1.6, 0.5, 1)' : 'none' }}>
@@ -367,7 +376,7 @@ const TILES: Record<string, { img: string, kind: 'phone' | 'site' | 'art', url?:
   'SolSpace': { img: '/MAP.png', kind: 'phone', colors: ['#1E2A4A', '#F2C230'], type: 'Mobile App' },
   'Mylo': { img: '/MYLO.png', kind: 'phone', colors: ['#5E7A55', '#1A1A1A'], type: 'Mobile App' },
   'Dear, There.': { img: '/ONE.png', kind: 'site', url: 'dear-there.vercel.app', colors: ['#E0632E', '#9DC0DA'], type: 'Web App' },
-  'Habitat for Humanity Redesign': { img: '/HOME.png', kind: 'site', url: 'habitat.org', colors: ['#1E2B55', '#F4C542'], type: 'Website Redesign' },
+  'MagicMatch': { img: '/MAGICMATCH.jpg', kind: 'site', url: 'magicmatch · slack prototype', colors: ['#4A154B', '#C2185B'], type: 'Slack Bot' },
 }
 
 // A square tile in the style of a gallery wall: the work on grey, a two-line caption underneath
@@ -437,6 +446,33 @@ function App() {
   const [heroOpen, setHeroOpen] = useState(true)        // photo + major/school revealed
   const [heroSettled, setHeroSettled] = useState(false) // finished growing, safe to stop clipping
 
+  // Visitors can drag and resize the photo, name and lines. Not saved, so a reload is always the clean layout.
+  type Spot = { x: number, y: number, s: number }
+  const [layout, setLayout] = useState<Record<string, Spot>>({})
+  const [dragging, setDragging] = useState(false)
+  const moved = Object.values(layout).some(v => v.x || v.y || v.s !== 1)
+  const spot = (id: string): Spot => layout[id] ?? { x: 0, y: 0, s: 1 }
+  const track = (e: React.PointerEvent, onMove: (dx: number, dy: number) => void) => {
+    e.preventDefault(); e.stopPropagation()
+    const x0 = e.clientX, y0 = e.clientY
+    setDragging(true)
+    const move = (ev: PointerEvent) => onMove(ev.clientX - x0, ev.clientY - y0)
+    const up = () => { setDragging(false); window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up) }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', up)
+  }
+  const startDrag = (id: string, e: React.PointerEvent) => {
+    if (e.button !== 0 || (e.target as HTMLElement).closest('a,button')) return
+    const st = spot(id)
+    track(e, (dx, dy) => setLayout(l => ({ ...l, [id]: { ...st, x: st.x + dx, y: st.y + dy } })))
+  }
+  const startResize = (id: string, e: React.PointerEvent) => {
+    const st = spot(id)
+    const el = (e.currentTarget as HTMLElement).closest('[data-part]') as HTMLElement | null
+    const w = (el?.offsetWidth ?? 200)
+    track(e, (dx, dy) => setLayout(l => ({ ...l, [id]: { ...st, s: Math.min(2.5, Math.max(0.4, st.s * (1 + Math.max(dx, dy) / w))) } })))
+  }
+
   useEffect(() => {
     if (!heroOpen) return
     const t = setTimeout(() => setHeroSettled(true), 900)
@@ -456,17 +492,17 @@ function App() {
   const [sealTarget, setSealTarget] = useState<{ x: number, y: number } | null>(null)
   useEffect(() => {
     const measure = () => {
-      const photo = heroParts.current[0]
+      const photo = heroParts.current[0]?.querySelector('img')
       if (!photo) return
       const r = photo.getBoundingClientRect()
       const t = hero.current?.style.transform && intro ? 12 : 0 // ignore the small lift while hidden
-      setSealTarget({ x: r.left + 148 - 6, y: r.top - t + 4 })
+      setSealTarget({ x: r.right - 6, y: r.top - t + 4 })
     }
     measure()
     document.fonts?.ready.then(measure)
     window.addEventListener('resize', measure)
     return () => window.removeEventListener('resize', measure)
-  }, [heroSettled, intro])
+  }, [heroSettled, intro, layout])
 
   useEffect(() => {
     const atTop = () => (rightCol.current?.scrollTop ?? 0) <= 0
@@ -554,6 +590,7 @@ function App() {
       // faint Figma-canvas dot grid
       background: 'radial-gradient(circle, #d6d6d6 1px, transparent 1.3px) 0 0 / 22px 22px, #f5f5f5',
     }}>
+      <LayoutCtx.Provider value={{ startResize }}>
       <DesignCanvas shown={!intro} />
       <DesignerCursor modalOpen={!!activeProject} plain={intro} />
 
@@ -590,7 +627,18 @@ function App() {
               width: 'fit-content', transition: `grid-template-rows 0.9s ${EASE}`,
               ...(collapsible ? { display: 'grid', gridTemplateRows: heroOpen ? '1fr' : '0fr' } : {}),
             }}>
-            {collapsible ? <div style={{ minHeight: 0, overflow: heroSettled ? 'visible' : 'hidden' }}>{el}</div> : el}
+            {(() => {
+              const id = ['photo', 'name', 'major', 'school'][i], sp = spot(id)
+              const piece = (
+                <PartCtx.Provider value={id}>
+                  <div data-part={id} onPointerDown={e => startDrag(id, e)}
+                    style={{ transform: `translate(${sp.x}px, ${sp.y}px) scale(${sp.s})`, transformOrigin: 'top left', cursor: 'grab', touchAction: 'none', userSelect: 'none', position: 'relative', zIndex: sp.x || sp.y || sp.s !== 1 ? 2 : 'auto' }}>
+                    {el}
+                  </div>
+                </PartCtx.Provider>
+              )
+              return collapsible ? <div style={{ minHeight: 0, overflow: heroSettled ? 'visible' : 'hidden' }}>{piece}</div> : piece
+            })()}
           </div>
         ))}
 
@@ -608,7 +656,7 @@ function App() {
         </nav>
       </div>
 
-      <Seal intro={intro} target={sealTarget} onOpen={() => goIntro(false)} />
+      <Seal intro={intro} target={sealTarget} instant={dragging} onOpen={() => goIntro(false)} />
 
       {/* Scroll hint shown only on the intro screen */}
       <button onClick={() => goIntro(false)} aria-label="Scroll to projects"
@@ -637,6 +685,18 @@ function App() {
             >{icon}{label}</a>
           ))}
         </div>
+      </div>
+
+      {/* Hint that the intro pieces can be moved, and a way back to the clean layout */}
+      <div style={{ position: 'absolute', left: 122, bottom: 26, zIndex: 6, ...revealed(intro, 0.6) }}>
+        {moved ? (
+          <button onClick={() => setLayout({})}
+            style={{ fontSize: 11, fontFamily: 'monospace', color: INK, background: '#f5f5f5', border: `1px dashed ${ACCENT}`, padding: '6px 12px', letterSpacing: '0.05em' }}>
+            ↺ reset layout
+          </button>
+        ) : (
+          <span style={{ fontSize: 11, fontFamily: 'monospace', color: '#b5b5b5', letterSpacing: '0.05em' }}>psst: you can drag + resize the things up there ↑</span>
+        )}
       </div>
 
       {/* RIGHT */}
@@ -879,6 +939,7 @@ function App() {
           </div>
         </div>
       )}
+      </LayoutCtx.Provider>
     </div>
   )
 }
